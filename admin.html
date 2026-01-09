@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>DMP AI Admin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .sidebar-active { background: rgba(255,255,255,0.1); border-right: 4px solid #ec4899; }
+    </style>
+</head>
+<body class="bg-slate-950 text-white min-h-screen">
+    <div id="login-gate" class="fixed inset-0 z-[200] bg-slate-950 flex items-center justify-center">
+        <div class="bg-slate-900 p-10 rounded-3xl border border-white/10 w-96 text-center">
+            <h2 class="text-2xl font-bold mb-6">Admin Access</h2>
+            <input type="password" id="admin-pass" class="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-3 mb-4 outline-none">
+            <button onclick="checkAuth()" class="w-full py-3 bg-pink-600 rounded-xl font-bold">Unlock</button>
+        </div>
+    </div>
+
+    <div id="admin-ui" class="hidden flex min-h-screen">
+        <aside class="w-72 border-r border-white/10 p-6 space-y-2">
+            <div class="mb-10">
+                <span class="text-xl font-bold text-pink-500">DMP CMS</span>
+            </div>
+            <button onclick="showSection('dashboard')" class="w-full text-left px-4 py-3 rounded-xl transition-all">Dashboard</button>
+            <button onclick="showSection('content')" class="w-full text-left px-4 py-3 rounded-xl transition-all">Content Editor</button>
+            <button onclick="showSection('media')" class="w-full text-left px-4 py-3 rounded-xl transition-all">Media Manager</button>
+            <button onclick="showSection('leads')" class="w-full text-left px-4 py-3 rounded-xl transition-all">Leads</button>
+            <button onclick="showSection('settings')" class="w-full text-left px-4 py-3 rounded-xl transition-all">Settings</button>
+            <button onclick="location.href='index.html'" class="w-full text-left px-4 py-3 text-slate-500 mt-20">Exit Admin</button>
+        </aside>
+
+        <main class="flex-1 p-10">
+            <section id="sec-dashboard" class="admin-sec">
+                <h1 class="text-3xl font-bold mb-8">Dashboard</h1>
+                <div class="grid grid-cols-3 gap-6">
+                    <div class="p-8 bg-slate-900 rounded-3xl border border-white/10">
+                        <div class="text-slate-400">Total Leads</div>
+                        <div id="count-leads" class="text-4xl font-bold mt-2">0</div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-leads" class="admin-sec hidden">
+                <h1 class="text-3xl font-bold mb-8">Leads Management</h1>
+                <div class="overflow-hidden rounded-2xl border border-white/10 bg-slate-900">
+                    <table class="w-full text-left">
+                        <thead class="bg-white/5"><tr><th class="p-4">Name</th><th class="p-4">Email</th><th class="p-4">Message</th></tr></thead>
+                        <tbody id="leads-table"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="sec-media" class="admin-sec hidden">
+                <h1 class="text-3xl font-bold mb-8">Media Manager</h1>
+                <div class="grid grid-cols-2 gap-10">
+                    <div class="p-8 bg-slate-900 rounded-3xl border border-white/10">
+                        <h3 class="mb-4 font-bold">Logo</h3>
+                        <img id="prev-logo" src="" class="h-20 mb-4 rounded-lg bg-white/10 p-2">
+                        <input type="file" onchange="handleFile(event, 'logo')" class="text-sm">
+                    </div>
+                    <div class="p-8 bg-slate-900 rounded-3xl border border-white/10">
+                        <h3 class="mb-4 font-bold">Hero Banner</h3>
+                        <img id="prev-banner" src="" class="w-full aspect-video mb-4 rounded-lg bg-white/10">
+                        <input type="file" onchange="handleFile(event, 'banner')" class="text-sm">
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-content" class="admin-sec hidden">
+                <h1 class="text-3xl font-bold mb-8">Content Editor</h1>
+                <div id="editor-container" class="space-y-6"></div>
+                <button onclick="saveConfig()" class="mt-10 px-8 py-4 bg-pink-600 rounded-xl font-bold">Save All Changes</button>
+            </section>
+
+            <section id="sec-settings" class="admin-sec hidden">
+                 <h1 class="text-3xl font-bold mb-8">Settings</h1>
+                 <div class="p-8 bg-slate-900 rounded-3xl border border-white/10 w-96">
+                    <label class="block mb-2">Change Password</label>
+                    <input type="text" id="new-admin-pass" class="w-full bg-slate-800 border border-white/10 rounded-xl px-4 py-3 mb-4">
+                    <button onclick="updatePass()" class="bg-white text-black px-6 py-2 rounded-lg font-bold">Update</button>
+                 </div>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        let config = JSON.parse(localStorage.getItem('siteConfig'));
+        let media = JSON.parse(localStorage.getItem('siteMedia'));
+        let leads = JSON.parse(localStorage.getItem('siteLeads')) || [];
+
+        function checkAuth() {
+            const pass = document.getElementById('admin-pass').value;
+            if(pass === (localStorage.getItem('adminPass') || 'admin')) {
+                document.getElementById('login-gate').classList.add('hidden');
+                document.getElementById('admin-ui').classList.remove('hidden');
+                initAdmin();
+            }
+        }
+
+        function showSection(id) {
+            document.querySelectorAll('.admin-sec').forEach(s => s.classList.add('hidden'));
+            document.getElementById('sec-'+id).classList.remove('hidden');
+        }
+
+        function initAdmin() {
+            document.getElementById('count-leads').innerText = leads.length;
+            const table = document.getElementById('leads-table');
+            table.innerHTML = leads.map(l => `<tr class="border-t border-white/5"><td class="p-4">${l.name}</td><td class="p-4">${l.email}</td><td class="p-4">${l.message}</td></tr>`).join('');
+            
+            document.getElementById('prev-logo').src = media.logo;
+            document.getElementById('prev-banner').src = media.banner;
+
+            const editor = document.getElementById('editor-container');
+            editor.innerHTML = '';
+            Object.keys(config).forEach(key => {
+                if(typeof config[key] === 'object' && config[key] !== null) {
+                    editor.innerHTML += `
+                        <div class="p-6 bg-slate-900 border border-white/10 rounded-2xl">
+                            <div class="font-bold mb-4 uppercase">${key}</div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div><label class="text-xs block text-slate-500 mb-1">VI</label><textarea onchange="updateConfig('${key}', 'vi', this.value)" class="w-full bg-slate-800 p-3 rounded-lg border border-white/5">${config[key].vi}</textarea></div>
+                                <div><label class="text-xs block text-slate-500 mb-1">EN</label><textarea onchange="updateConfig('${key}', 'en', this.value)" class="w-full bg-slate-800 p-3 rounded-lg border border-white/5">${config[key].en}</textarea></div>
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+        }
+
+        function updateConfig(key, lang, val) { config[key][lang] = val; }
+
+        function handleFile(e, type) {
+            const reader = new FileReader();
+            reader.onload = (f) => {
+                media[type] = f.target.result;
+                localStorage.setItem('siteMedia', JSON.stringify(media));
+                document.getElementById('prev-'+type).src = f.target.result;
+            };
+            reader.readAsDataURL(e.target.files[0]);
+        }
+
+        function saveConfig() {
+            localStorage.setItem('siteConfig', JSON.stringify(config));
+            alert('Saved successfully!');
+        }
+
+        function updatePass() {
+            const p = document.getElementById('new-admin-pass').value;
+            if(p) {
+                localStorage.setItem('adminPass', p);
+                alert('Password updated');
+            }
+        }
+    </script>
+</body>
+</html>
